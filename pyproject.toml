@@ -1,0 +1,29 @@
+[project]
+name = "shopping-list"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Pavel Sergeev",email = "pavel.al.sergeev@gmail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.13,<4.0"
+dependencies = [
+    "django (>=5.2.7,<6.0.0)",
+    "pydantic (>=2.12.4,<3.0.0)",
+    "msgspec (>=0.19.0,<0.20.0)",
+    "django-rest-framework (>=0.1.0,<0.2.0)",
+    "djoser (>=2.3.3,<3.0.0)",
+    "python-dotenv (>=1.2.1,<2.0.0)",
+]
+
+[tool.poetry]
+packages = [{include = "shopping_list", from = "src"}]
+
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0.1"
+wemake-python-styleguide = "^1.4.0"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
