@@ -33,12 +33,12 @@ class ShoppingListViewSet(ModelViewSet):
         if request.method == 'POST':
             shopping_list = get_object_or_404(ShoppingList, pk=pk)
 
-            serializer = list_serializers.WriteGuestsSerializer(data=request.data)
+            serializer = list_serializers.WriteGuestsSerializer(data=request.data, context={'request': request})
             serializer.is_valid(raise_exception=True)
             guest = get_object_or_404(
                 user_models.User, username=serializer.data.get('username')
             )
-            ShoppingListUser.objects.create(
+            ShoppingListUser.objects.get_or_create(
                 list=shopping_list, user=guest
             )
 
@@ -57,7 +57,10 @@ class ShoppingListViewSet(ModelViewSet):
     def share_delete(self, request, pk):
         shopping_list = get_object_or_404(ShoppingList, pk=pk)
 
-        serializer = list_serializers.WriteGuestsSerializer(data=request.data)
+        serializer = list_serializers.WriteGuestsSerializer(
+            data=request.data,
+            context={'request': request}
+        )
         serializer.is_valid(raise_exception=True)
         guest = get_object_or_404(
             user_models.User, username=serializer.data.get('username')

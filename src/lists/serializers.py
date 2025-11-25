@@ -31,13 +31,6 @@ class WriteShoppingListItemSerializer(serializers.ModelSerializer):
         ]
 
 
-class UserSharedSerializer(serializers.ListSerializer):
-
-    class Meta:
-        model = user_models.User
-        fields = ['username']
-
-
 class GuestsSerializer(serializers.ModelSerializer):
     username = serializers.SerializerMethodField()
 
@@ -56,6 +49,17 @@ class WriteGuestsSerializer(serializers.ModelSerializer):
         model = list_models.ShoppingListUser
         fields = ['username']
 
+    def validate(self, data):
+        username = data.get('username')
+        request = self.context.get('request')
+        
+        if request and request.user.username == username:
+            raise serializers.ValidationError(
+                'Author of the list cannot be added as a guest.'
+            )
+        
+        return data
+
 
 class ReadShoppingListSerializer(serializers.ModelSerializer):
     items = ShoppingListItemSerializer(read_only=True, many=True)
@@ -68,11 +72,10 @@ class ReadShoppingListSerializer(serializers.ModelSerializer):
 
 class WriteShoppingListSerializer(serializers.ModelSerializer):
     items = WriteShoppingListItemSerializer(many=True, required=False)
-    guests = WriteGuestsSerializer(many=True, required=False)
 
     class Meta:
         model = list_models.ShoppingList
-        fields = ['id', 'name', 'reminder_date', 'guests', 'items']
+        fields = ['id', 'name', 'reminder_date', 'items']
 
     def _add_items_to_list(
         self, items: list[dict[str:Any]],
@@ -119,43 +122,20 @@ class WriteShoppingListSerializer(serializers.ModelSerializer):
             shoppinglistitems_bulk
         )
 
-    def _add_guests_to_list(
-        self, guests: list[dict[str:str]],
-        list_instance: list_models.ShoppingList
-    ):
-        shoppinglistuser_bulk = [None for _ in guests]
-        guests_bulk = user_models.User.objects.filter(
-            username__in=[guest.get('username') for guest in guests]
-        )
-        for idx, guest in enumerate(guests):
-            new_instance = list_models.ShoppingListUser(
-                list=list_instance,
-                user=guests_bulk.get(username=guest.get('username'))
-            )
-            shoppinglistuser_bulk[idx] = new_instance
-        list_models.ShoppingListUser.objects.bulk_create(shoppinglistuser_bulk)
-
     @transaction.atomic
     def create(self, validated_data):
-        # reset_queries()
         items = validated_data.pop('items', None)
-        guests = validated_data.pop('guests', None)
         new_list = super().create(validated_data)
         author = validated_data.get('author')
 
         if items:
             self._add_items_to_list(items, new_list, author)
-        # TODO: create a separate endpoint for guests
-        if guests:
-            self._add_guests_to_list(guests, new_list)
-        # print(f'Queries to create list {len(connection.queries)}')
-        # print(f'Queries list: {connection.queries}')
+
         return new_list
 
     @transaction.atomic
     def update(self, instance: list_models.ShoppingList, validated_data: dict):
         items = validated_data.pop('items', None)
-        guests = validated_data.pop('guests', None)
         author = validated_data.get('author')
 
         for attr, value in validated_data.items():
@@ -166,10 +146,6 @@ class WriteShoppingListSerializer(serializers.ModelSerializer):
         if items:
             self._add_items_to_list(items, instance, author)
 
-        # TODO: create a separate endpoint for guests
-        instance.shoppinglistuser_set.all().delete()
-        if guests:
-            self._add_guests_to_list(guests, instance)
         return instance
 
     def to_representation(self, value):

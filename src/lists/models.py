@@ -12,6 +12,7 @@ class ShoppingList(models.Model):
         editable=False,
         default=uuid.uuid4
     )
+    # TODO: make name optional with defauld value 'Untitled'
     name = models.CharField()
     author = models.ForeignKey(
         verbose_name='List author',
@@ -111,6 +112,8 @@ class UserItem(models.Model):
     )
     item = models.ForeignKey(
         to=Item,
+        # technically we can have multiple users with same items
+        # what change CASCADE to in this case?
         on_delete=models.CASCADE
     )
 
@@ -126,7 +129,16 @@ class ShoppingListUser(models.Model):
         to=ShoppingList,
         on_delete=models.CASCADE
     )
+    # user-list must be a unique pair
     user = models.ForeignKey(
         to=User,
         on_delete=models.CASCADE
     )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['list', 'user'],
+                name='unique_guest'
+            )
+        ]
