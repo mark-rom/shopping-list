@@ -1,6 +1,6 @@
 from typing import Any
 
-from django.db import transaction, connection, reset_queries
+from django.db import transaction
 from django.db.models import Q, Count
 from rest_framework import serializers
 
@@ -52,22 +52,29 @@ class WriteGuestsSerializer(serializers.ModelSerializer):
     def validate(self, data):
         username = data.get('username')
         request = self.context.get('request')
-        
+
         if request and request.user.username == username:
             raise serializers.ValidationError(
                 'Author of the list cannot be added as a guest.'
             )
-        
+
         return data
 
 
 class ReadShoppingListSerializer(serializers.ModelSerializer):
     items = ShoppingListItemSerializer(read_only=True, many=True)
     guests = GuestsSerializer(read_only=True, many=True)
+    author = serializers.SerializerMethodField()
 
     class Meta:
         model = list_models.ShoppingList
-        fields = ['id', 'name', 'created_at', 'reminder_date', 'guests', 'items']
+        fields = [
+            'id', 'name', 'created_at', 'reminder_date', 'author',
+            'guests', 'items'
+        ]
+
+    def get_author(self, obj):
+        return obj.author.username
 
 
 class WriteShoppingListSerializer(serializers.ModelSerializer):
@@ -83,15 +90,15 @@ class WriteShoppingListSerializer(serializers.ModelSerializer):
         author: user_models.User
     ):
         shoppinglistitems_bulk = [None for _ in items]
-        items_to_create = [None for i in items if i['name'] not in items_bulk]
-        useritems_to_create = [None for _ in items_to_create]
-        count_new_items = len(items_to_create)
 
         items_bulk = list_models.Item.objects.annotate(
             user_count=Count('users')
         ).filter(
             Q(user_count=0) | Q(users=author)
         )
+        items_to_create = [None for i in items if i['name'] not in items_bulk]
+        useritems_to_create = [None for _ in items_to_create]
+        count_new_items = len(items_to_create)
 
         for idx, item in enumerate(items):
             item_name = item.pop('name')
