@@ -1,21 +1,30 @@
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, get_list_or_404
+from django.shortcuts import get_object_or_404
 from rest_framework import response, status
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.decorators import action
+
 from lists.models import ShoppingList, ShoppingListUser
-from lists import serializers as list_serializers
+from lists import serializers as list_serializers, permissions as list_permissions
 from users import models as user_models
 
 
 class ShoppingListViewSet(ModelViewSet):
-
     def get_queryset(self):
         user = self.request.user
-
         return ShoppingList.objects.select_related('author').prefetch_related('guests', 'items').filter(
             Q(author=user) | Q(guests=user)
-        ).all()
+        )
+
+    def get_permissions(self):
+        if self.action in ('list', 'retrieve', 'update', 'partial_update'):
+            permission_classes = [list_permissions.IsAuthor|list_permissions.IsGuest]
+        elif self.action == 'create':
+            permission_classes = super().get_permissions()
+        elif self.action in ('destroy', 'share'):
+            permission_classes = [list_permissions.IsAuthor]
+
+        return [permission() for permission in permission_classes]
 
     def get_serializer_class(self):
         if self.action in ('list', 'retrieve'):
@@ -26,7 +35,7 @@ class ShoppingListViewSet(ModelViewSet):
         serializer.save(author=self.request.user)
 
     def perform_update(self, serializer):
-        serializer.save(author=self.request.user)
+        serializer.save()
 
     @action(methods=['get', 'post'], detail=True)
     def share(self, request, pk):
